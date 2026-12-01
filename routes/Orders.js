@@ -16,17 +16,19 @@ router.post("/", async (req, res) => {
     let orderItems = [];
     let total = 0;
 
-    for (const cartItem of cartItems) {
-      const product = await Product.findById(cartItem.productId);
-
-      if (!product) {
-        return res.status(404).json({ message: `❌ منتج غير موجود` });
+        for (const cartItem of cartItems) {
+      if (!Number.isInteger(cartItem.quantity) || cartItem.quantity < 1) {
+        return res.status(400).json({ message: "❌ كمية غير صالحة" });
       }
 
-      if (product.stock < cartItem.quantity) {
-        return res.status(400).json({
-          message: `❌ الكمية المتوفرة من "${product.name}" غير كافية (متوفر: ${product.stock})`
-        });
+      const product = await Product.findOneAndUpdate(
+        { _id: cartItem.productId, stock: { $gte: cartItem.quantity } },
+        { $inc: { stock: -cartItem.quantity } },
+        { new: true }
+      );
+
+      if (!product) {
+        return res.status(400).json({ message: "❌ المنتج غير متوفر أو الكمية غير كافية" });
       }
 
       orderItems.push({
@@ -37,9 +39,6 @@ router.post("/", async (req, res) => {
       });
 
       total += product.price * cartItem.quantity;
-
-      product.stock -= cartItem.quantity;
-      await product.save();
     }
 
     const newOrder = new Order({
