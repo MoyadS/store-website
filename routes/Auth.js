@@ -2,10 +2,17 @@ const expressRouter = require("express");
 const router = expressRouter.Router();
 const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
+const rateLimit = require("express-rate-limit");
 const Admin = require("../models/Admin");
 
+const loginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 5,
+  message: { message: "❌ محاولات كتيرة، جرّب بعد 15 دقيقة" }
+});
+
 // تسجيل الدخول
-router.post("/login", async (req, res) => {
+router.post("/login", loginLimiter, async (req, res) => {
   try {
     const { username, password } = req.body;
 
